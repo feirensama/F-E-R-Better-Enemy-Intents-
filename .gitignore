@@ -1,0 +1,15 @@
+.local/
+node_modules/
+*.log
+*.jmap
+FER-snapshots.txt
+FER-classes.txt
+tests/mock-profile.lua
+FER-Intent-local.zip
+/LOCAL_PROGRESS.md
+/AGENTS.md
+*.dmp
+*.sav
+*.pak
+*.dll
+*.exe

@@ -1,0 +1,520 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>FER · 来袭伤害观察台</title>
+<style>
+:root{color-scheme:dark;--ink:#f0f6ff;--muted:#a7b6ca;--accent:#76e2d0;--line:#324357;--pale:#192538;--orange:#ffb18a;--mono:Consolas,ui-monospace,monospace}
+*{box-sizing:border-box}body{margin:0;background:#0c121d;color:var(--ink);font:15px/1.65 "Microsoft YaHei",system-ui,sans-serif}
+main{width:min(1100px,94%);margin:32px auto 60px}
+header,.split,.tools,.line{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header,.split,.line{justify-content:space-between}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(22px,4vw,30px);letter-spacing:.02em}h2{font-size:18px}h3{font-size:16px}
+.tag,small,.muted,footer{color:var(--muted);font-size:13px}.tag{font:600 12px var(--mono);letter-spacing:.15em;color:var(--accent)}
+button,select,input{color:inherit;background:#1b293d;border:1px solid #3b526d;border-radius:8px;padding:9px 12px;font:inherit;max-width:100%}
+button{cursor:pointer;font-weight:600}button:hover,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+button.primary{background:var(--accent);border-color:transparent;color:#0b2227}button:disabled{opacity:.47;cursor:default;outline:none}
+section,details{padding:20px;border:1px solid var(--line);border-radius:14px;margin:16px 0;background:#121c2b}
+summary{cursor:pointer;font-weight:650}p{color:var(--muted);margin:6px 0}code,kbd{font:14px var(--mono);color:#c6daf3}kbd{padding:2px 6px;border:1px solid #445771;border-radius:5px}
+#notice{margin-top:12px;overflow-wrap:anywhere;font-size:14px}
+#hud{padding:18px;border-radius:10px;background:linear-gradient(112deg,#18263a,#182133);margin:14px 0 6px}
+#hud b{font:700 36px/1.2 var(--mono)}.status{font-weight:700;color:var(--accent);font-size:13px}.warn,#notice.error{color:var(--orange)}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}
+.stats div{display:grid;gap:4px;padding:6px 4px;overflow-wrap:anywhere}
+.stats div+div{border-left:1px solid #40516a;padding-left:14px}
+.shield{color:#98ceff}.loss{color:var(--orange)}.rows{display:grid;gap:6px;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))}
+.row{border:1px solid #40516a;border-radius:8px;padding:9px 12px;min-width:0;display:flex;gap:10px;justify-content:space-between;align-items:center}
+.row strong{font:600 17px var(--mono);overflow-wrap:anywhere}
+#hud .muted{font-size:12px}.row span{font-size:13px;color:#c3cfe1}
+#sample{border-top:1px solid var(--line);padding-top:12px;margin-top:14px}
+[hidden]{display:none!important}input[type=number]{width:95px}input[type=checkbox]{accent-color:var(--accent)}label{font-size:14px}
+.scroller{overflow:auto;max-height:430px;margin-top:14px;border:1px solid var(--line);border-radius:8px}
+table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap}td,th{font-size:13px;padding:8px 12px;border-bottom:1px solid var(--line)}
+td{font-family:var(--mono)}th{position:sticky;top:0;background:#1c2b40;z-index:1}tr:last-child td{border:none}
+.changed{color:var(--accent);background:#122d32}.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(245px,1fr));margin:12px 0}.grid label,.grid select{display:block;width:100%}
+.mini #hud{padding:12px;margin:0;border-radius:0;min-height:100vh}.mini #hud b{font-size:26px}.mini .stats{margin:4px 0}.mini .row{padding:5px 8px}
+footer{padding:0 6px}a{color:var(--accent)}
+@media(max-width:650px){main{margin:16px auto}section,details{padding:14px}#hud{padding:12px}#hud b{font-size:25px}.stats div+div{padding-left:8px}.tools{gap:8px}button{padding:8px 10px;font-size:14px}}
+@media(max-width:410px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stats div:nth-child(3){border:0;padding-left:4px}}
+</style>
+<main>
+<header><div><div class="tag">FER INTENT / 0.2</div><h1>来袭伤害观察台</h1></div>
+<div class="tools"><button id="demo">看模拟战斗</button><button id="load" class="primary">打开日志或 JMAP</button><input hidden type="file" id="file" accept=".log,.txt,.jmap"></div></header>
+<p id="notice" role="status">在游戏中按 Ctrl + F8 开启预览，点「跟随游戏日志」选择 FER-Intent.log。Ctrl + F7 用于记录对比快照。文件只在本地处理。</p>
+<section>
+<div class="split"><h2>如果现在结束回合</h2><div class="tools"><button id="watch">跟随游戏日志</button><button id="pip">置顶小窗</button></div></div>
+<div id="hud" aria-live="polite"></div>
+<div id="sample" hidden><div class="tools">
+<label>模拟护盾 <input type="number" id="bar" min="0" max="99999" step="1" value="10"></label>
+<button id="guard">防御 +6</button><button id="reset">重置</button>
+<label><input type="checkbox" id="unknown">第二名敌人换成未知行动</label>
+</div></div>
+<p class="muted">来袭指普通可吸收攻击在扣盾前的总伤害。护盾全队只扣一次。净伤不含自伤、持续伤害、回血或复活，也不按剩余 HP 截断。</p>
+</section>
+<section>
+<div class="split"><h2>战斗字段对比</h2><button id="report" disabled>导出精简报告</button></div>
+<p id="summary">暂无快照。导入 .jmap 也可以离线筛查已加载的类、函数和结构体。</p>
+<div class="tools">
+<label>从 <select id="before" aria-label="对照快照"></select></label><label>到 <select id="after" aria-label="当前快照"></select></label>
+<input id="query" type="search" placeholder="搜索类名或属性名" aria-label="筛选字段"><label><input type="checkbox" id="diff"> 只看变化</label>
+</div>
+<div id="calibration" hidden>
+<p>单敌普通攻击验证 · 把「从」选为结束回合前的快照。只有这次攻击消耗护盾及 HP，且没有回血、致死截断、闪避或其他效果时，才可用下面的反推。</p>
+<div class="tools">
+<label>实际掉血 <input id="lost" type="number" min="0" step="1" placeholder="如 8"></label>
+<label>消耗护盾 <input id="spent" type="number" min="0" step="1" placeholder="如 10"></label>
+<label>等伤段数 <input id="segments" type="number" min="1" max="99" step="1" placeholder="选填"></label>
+<button id="match">查找相等值</button><button id="clearMatch">清除</button></div>
+<p id="matchNote" class="muted"></p>
+</div>
+<div id="targets" hidden>
+<p>想检查默认采样遗漏的类或结构体时，选择一个具体类，生成附加采样配置。只读取可识别的数值和布尔字段，不启用实时估算。</p>
+<div class="tools"><select id="probe" aria-label="附加采样类"></select><button id="probeSave" disabled>生成附加采样配置</button></div>
+<p class="muted" id="probeDesc"></p></div>
+<div class="scroller"><table><thead><tr><th>类与实例</th><th>字段或函数</th><th>类型</th><th>之前</th><th>之后</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p class="muted" id="tip">数值相同不代表语义相同。用纯防御牌验证护盾，用实际扣血验证伤害。</p>
+</section>
+<details id="binding"><summary>高级 · 绑定已核实的游戏字段</summary>
+<p id="version">需要本次采样日志中的 Steam 版本信息。</p>
+<p>仅适用于每个敌人恰有一个有效实例、每个实例都有可信的扣盾前伤害值，且该数值已计入增减伤。若只有意图档位、上次伤害、未结算基础攻击力或技能编号，请先导出报告，不要绑定。</p>
+<div class="grid">
+<label>敌方实例类<select id="enemy"></select></label><label>来袭伤害字段<select id="damage"></select></label><label>等伤段数（可选）<select id="hits"></select></label>
+<label>有效实例布尔值（可选）<select id="active"></select></label><label>伤害已知布尔值（可选）<select id="known"></select></label><label>唯一我方实例类（可选）<select id="player"></select></label><label>护盾字段（可选）<select id="shield"></select></label>
+</div>
+<p>选择段数时，伤害字段须表示每段伤害。留空表示已是整次行动的总伤害。有效实例为 false 时将忽略该对象，只能用于确实已失效的对象。若伤害已知标志为 false，则该敌人显示问号。若没有护盾值，净伤保持未知。</p>
+<label><input id="checked" type="checkbox"> 已用实际战斗核实字段、实例数、行动时点与护盾规则</label>
+<div class="tools" style="margin-top:12px"><button id="save" disabled>生成 fer_profile.lua</button><small>放入 FERIntent 的 Scripts 文件夹，重启游戏，按 Ctrl + F8 开关实时采样。</small></div>
+</details>
+<details><summary>如何采样才有用</summary>
+<p>① 找一名即将普攻的敌人。记录当前生命、护盾、敌人图标和状态，按 Ctrl + F7。</p>
+<p>② 只使用一张增加护盾的牌，等动画结束再按 Ctrl + F7。尽量让护盾小于伤害，方便反推实际来袭。</p>
+<p>③ 结束回合。记录实际每段伤害、护盾和 HP 的变化。在下次可以操作时再按 Ctrl + F7。这是新意图，不能当作上一次攻击的预览。</p>
+<p>④ 选择日志并导出精简报告。若只有图标分档，UE4SS 4.0 的内置 Keybinds 可用 Ctrl + 小键盘 5 生成 .jmap。单独导入后只导出相关声明，原文件请留在本机。</p>
+</details>
+<footer>独立开发工具 · 适配状态取决于你的 FER 版本。实时读取使用桌面 Chrome 或 Edge 的本地文件授权，置顶小窗需要浏览器支持文档画中画，建议游戏使用无边框窗口。</footer>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const num = s=>typeof s==='string' && /^\d{1,7}(?:\.0+)?$/.test(s)?Number(s):null;
+const valid = x=>Number.isSafeInteger(x)&&x>=0&&x<=9999999;
+const nameRE=/^[a-zA-Z_][a-zA-Z0-9_]{0,179}$/;
+const pathOK=s=>s.length<=360 && s.split('.').length<=4 && s.split('.').every(k=>nameRE.test(k));
+function compute(rows,shield){
+  let complete=rows.length>0&&rows.length<=16, total=0;
+  const ids=new Set();
+  for (const r of rows){
+    if(ids.has(r.id)||!valid(r.d)||!Number.isInteger(r.n)||r.n<1||r.n>99){complete=false; continue;}
+    ids.add(r.id); total+=r.d*r.n;
+  }
+  const blocked=complete&&valid(shield)?Math.min(total,shield):null;
+  return {rows,shield:valid(shield)?shield:null,total:complete?total:null,blocked,net:blocked===null?null:total-blocked};
+}
+function addDetail(data,detail){
+  const entries=detail.rows.split(',');
+  if(entries.length!==data.rows.length||!valid(detail.hp)||!valid(detail.round)||detail.round<1)return;
+  const extra=[];
+  for(const [i,row] of data.rows.entries()){
+    const [id,hp,s,tail]=entries[i].split(':');
+    if(id!==row.id||tail!==undefined||!s||(!valid(num(hp))&&hp!=='?'))return;
+    const parts=s==='?'?null:s.split('+').map(num);
+    if(parts&&(parts.length>32||!parts.every(valid)||row.n!==1||row.d!==parts.reduce((a,b)=>a+b,0)))return;
+    if(!parts&&row.d!==null)return;
+    extra.push({hp:num(hp),parts});
+  }
+  data.rows.forEach((r,i)=>Object.assign(r,extra[i]));
+  data.hp=detail.hp;data.round=detail.round;
+}
+function readLog(text){
+  let frames=[], frame=null, live=null, state='', boot='',build=null,rejected=0,detail=null;
+  const integer=s=>/^\d{1,15}$/.test(s);
+  for(const line of text.split(/\r?\n/)){
+    const pos=line.indexOf('[FER1] ');if(pos<0)continue;
+    const parts=line.slice(pos+7).trim().split('|');
+    const [cmd,a='',b='',c='',d='',end='']=parts;
+    if(cmd!=='L')detail=null;
+    if(cmd==='READY'){frames=[];frame=null;live=null;boot=['discovery','bound'].includes(a)?a:'';build=null;state=cmd;rejected=0}
+    else if(cmd==='BUILD'&&boot&&!frame&&frames.length===0){
+      build=parts.length===3&&integer(a)&&integer(b)&&Number(a)>0&&Number(b)>0?{app:a,build:b}:null;
+    }else if(cmd==='S'){
+      if(frame)rejected++;
+      frame=boot&&parts.length===2&&integer(a)?{id:a,meta:new Map(),values:new Map(),classes:new Set(),objects:new Set()}:null;
+    }else if(cmd==='P'&&frame&&parts.length===4&&nameRE.test(a)&&pathOK(b)&&nameRE.test(c)){
+      frame.meta.set(a+'|'+b,c);
+    }else if(cmd==='V'&&frame&&parts.length===4&&nameRE.test(a)&&integer(b)){
+      if(frame.objects.has(b))frame.invalid=true;
+      frame.objects.add(b);
+      frame.classes.add(a);
+      for(const part of c.split(',')){
+        if(!part&&!c)continue;
+        const [key,value,extra]=part.split('=');
+        if(extra!==undefined||!pathOK(key)||!value||!(/^(?:true|false)$/.test(value)||/^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(value))){frame.invalid=true;continue}
+        frame.values.set(a+'|'+key+'|'+b,value);
+      }
+    }else if(cmd==='E'&&frame){
+      if(!frame.invalid&&parts.length===5&&frame.id===a&&[b,c,d].every(integer)&&frame.objects.size===Number(b)){
+        frame.count=Number(b);frame.errors=Number(c);frame.cut=Number(d);
+        frames.push(frame);if(frames.length>16)frames.shift();
+      }else rejected++;
+      frame=null;
+    }else if(frame&&['P','V'].includes(cmd)){
+      frame.invalid=true;
+    }else if(cmd==='D'){
+      live=null;
+      if(parts.length===6&&integer(a)&&end==='END')detail={id:a,round:num(b),hp:num(c),rows:d};
+    }else if(cmd==='L'){
+      live=null;state='L';
+      const info=detail;detail=null;
+      if(boot==='discovery'||parts.length!==6||!integer(a)||!integer(b)||!d||d==='-'||end!=='END')continue;
+      const rows=d.split(',').map(piece=>{
+        const [id,x,n,extra]=piece.split(':');
+        return {id:integer(id)&&extra===undefined&&n!==undefined?id:'?',d:num(x),n:num(n)};
+      });
+      if(rows.length<=16 && !rows.some(r=>r.id==='?')){
+        live={time:Number(b),data:compute(rows,num(c))};
+        if(info&&info.id===a)addDetail(live.data,info);
+      }
+    }else if(['OFF','ERROR','UNBOUND'].includes(cmd)){live=null;state=cmd;if(frame){rejected++;frame=null}}
+  }
+  return {frames,live,state,boot,build,rejected:rejected+(frame?1:0)};
+}
+const battle=/battle|enemy|monster|foe|actioncue|actionindicator|battlesign|intent|attack|damage|combat|opponent|servant|fighter|boss|btl|barrier|battlefield|guard|playerstatus|actionplan|actiondata|skills?data|signinfo/i;
+const focus=/cue|indicator|damage|dmg|attack|atk|power|hit|combo|repeat|count|times|num|multi|intent|sign|predict|forecast|expect|estimate|preview|incoming|action|plan|next|command|skill|target|enemy|turn|buff|status|effect|guard|shield|barrier|block|defen[cs]e|hp|health|alive|dead|valid|active|ready|visible|phase|result|param|state|value|order|sequence|rate|level|critical|weak|strong|chosen|index|amount|total|player|servant|chara|current|cancel|enabled|avoid|absorb|resist|reduce|dataset|round|control|stage|passive|vitality|activate|displaydata|owner|attribute|queue/i;
+const score=(c,k)=>(/damage|dmg|barrier|shield|block|predict|preview|forecast|intent|nextaction|hits?|sign(?!al)/i.test(k)?8:0)+(/enemy|intent|foe|monster|battlesign|battledamage/i.test(c)?4:0)+(/battle|btl/i.test(c)?2:0)+(/^(?:Hand\d+\.|Turn\.|Attr\.|CommandQueue$|RoundInfo$|BattleCommandEffectRows$|EffectArgs$|CurrentBattleStage$|CurrentControlState$)/.test(k)?30:0);
+const short=path=>typeof path==='string'?path.split(/[.:/]/).pop():'';
+let probes=new Map();
+function inspectMap(data){
+  probes=new Map();
+  const primitive=/^(?:U?Int(?:8|16|32|64)?|Byte|Float|Double|Bool|Enum)Property$/;
+  function findPaths(entry,prefix,depth,paths){
+    if(depth>2||!entry||!Array.isArray(entry.properties))return;
+    for(const p of entry.properties){
+      if(!p||typeof p.name!=='string'||!nameRE.test(p.name)||p.array_dim>1||paths.size>=80)continue;
+      const k=prefix+p.name;
+      if(!pathOK(k))continue;
+      if(primitive.test(p.type)&&focus.test(p.name))paths.add(k);
+      if(p.type==='StructProperty'&&typeof p.struct==='string'&&
+        (focus.test(p.name)||battle.test(p.struct))&&Object.hasOwn(data.objects,p.struct)){
+        findPaths(data.objects[p.struct],k+'.',depth+1,paths);
+      }
+    }
+  }
+  if(!data||!data.objects||typeof data.objects!=='object')throw Error('文件中没有 UE4SS 的 objects 表。');
+  const out=[],seen=new Set();
+  function propertyType(p){
+    if(typeof p?.type!=='string'||!nameRE.test(p.type))return 'Property';
+    const sub=short(p.struct||p.property_class||p.enum||p.inner?.struct||p.inner?.property_class||p.inner?.enum||p.inner?.type);
+    return p.type+(sub&&nameRE.test(sub)?'<'+sub+'>':'');
+  }
+  const add=(c,k,t)=>{
+    if(!nameRE.test(c)||!nameRE.test(k)||!(/^[a-zA-Z0-9_<>.(), →]+$/.test(t))||t.length>400)return;
+    const id=[c,k,t].join('|');if(seen.has(id))return;seen.add(id);
+    out.push({c,k,t,id:'',x:'—',y:'—',rank:score(c,k)});
+  };
+  for(const [path,e] of Object.entries(data.objects)){
+    if(!e||!['Class','ScriptStruct','Function'].includes(e.type))continue;
+    const cn=short(e.type==='Function'?e.outer:path), fn=short(path);
+    if(!battle.test(cn)&&!battle.test(path)&&!/damage|intent|nextaction|barrier|forecast/i.test(fn))continue;
+    if(e.type==='Function'){
+      if(!focus.test(fn))continue;
+      const args=[],props=Array.isArray(e.properties)?e.properties:[];
+      let ret='';
+      for(const p of props.slice(0,10)){
+        if(!p||typeof p.name!=='string'||!nameRE.test(p.name))continue;
+        if(p.name==='ReturnValue')ret=propertyType(p);
+        else args.push(p.name+' '+propertyType(p));
+      }
+      const signature='Function('+args.join(', ')+(props.length>10?' ...':'')+')'+(ret?' → '+ret:'');
+      add(cn,fn,props.length&&signature.length<=400?signature:'Function');
+      continue;
+    }
+    if(e.type==='Class'&&nameRE.test(cn)&&cn!=='Object'){
+      const paths=new Set();
+      findPaths(e,'',0,paths);
+      if(paths.size)probes.set(cn,Array.from(paths));
+    }
+    for(const p of Array.isArray(e.properties)?e.properties:[]){
+      if(!p||typeof p.name!=='string'||!focus.test(p.name))continue;
+      add(cn,p.name,propertyType(p));
+    }
+  }
+  return out.sort((a,b)=>b.rank-a.rank||a.c.localeCompare(b.c));
+}
+function probeProfile(cls){
+  if(!nameRE.test(cls)||!probes.has(cls))throw Error('请选择附加采样类。');
+  const paths=probes.get(cls).filter(pathOK);
+  return ['-- FER Intent: discovery only','return {','  confirmed = false,',
+    '  extraClasses = {"'+cls+'"},','  extraFields = { ["'+cls+'"] = {',
+    ...paths.map(v=>'    "'+v+'",'),'  } },','}',''].join('\n');
+}
+$('probe').onchange=()=>{
+  const names=probes.get($('probe').value);
+  $('probeSave').disabled=!names;
+  $('probeDesc').textContent=names?'采集 '+names.length+' 个候选字段，例如 '+names.slice(0,4).join('、')+'。请先备份原有配置，再替换 Scripts 里的 fer_profile.lua 并重启游戏。':'';
+};
+$('probeSave').onclick=()=>download('fer_profile.lua',probeProfile($('probe').value));
+function compare(f,g){
+  if(!f||!g)return [];
+  const meta=new Map([...f.meta,...g.meta]), seen=new Set(), out=[];
+  for (const id of new Set([...f.values.keys(),...g.values.keys()])){
+    const [c,k,n]=id.split('|'), mk=c+'|'+k;
+    seen.add(mk);
+    const x=f.values.get(id)??'—',y=g.values.get(id)??'—';
+    out.push({c,k,id:n,t:meta.get(mk)||'Value',x,y,rank:score(c,k)+(x!==y?5:0)});
+  }
+  for(const [mk,t] of meta)if(!seen.has(mk)){
+    const [c,k]=mk.split('|');
+    out.push({c,k,id:'',t,x:'—',y:'—',rank:score(c,k)-2});
+  }
+  return out.sort((a,b)=>b.rank-a.rank||a.c.localeCompare(b.c)||a.k.localeCompare(b.k));
+}
+let frames=[],mapRows=null,rows=[],watcher=null,pip=null,mode='idle',live=null,epoch=0,match=null,sourceBuild=null,rejected=0;
+const none=()=>compute([],null);
+function notify(s,bad=false){$('notice').textContent=s;$('notice').classList.toggle('error',bad)}
+function el(tag,text,cls){
+  const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;
+}
+function display(data,label,detail,warning=false){
+  const h=$('hud');h.replaceChildren();
+  const line=el('div',null,'line');line.append(el('span',label,'status'+(warning?' warn':'')),el('span',detail,'muted'));h.append(line);
+  const stats=el('div',null,'stats');
+  for(const [title,v,cl] of [['来袭合计',data.total,''],['当前护盾',data.shield,'shield'],['预计抵挡',data.blocked,'shield'],['预计掉 HP',data.net,'loss']]){
+    const box=el('div');box.append(el('small',title),el('b',v??'?',cl));stats.append(box);
+  }
+  const r=el('div',null,'rows');
+  for(const row of data.rows){
+    const ok=valid(row.d)&&Number.isInteger(row.n)&&row.n>0&&row.n<=99;
+    const text=ok?(row.parts?.length>1?row.parts.join('+')+' = '+row.d:row.n===1?String(row.d):row.d+' × '+row.n+' = '+row.d*row.n):'?';
+    const name=valid(row.hp)?'敌 #'+row.id+' · '+row.hp+' HP':'实例 #'+row.id;
+    const item=el('div',null,'row');item.append(el('span',name),el('strong',text));r.append(item);
+  }
+  h.append(stats,r);
+  if(data.rows.length && data.total===null)h.append(el('div','有行动未确定，无法计算总伤害。','warn'));
+  else if(data.total!==null && data.shield===null)h.append(el('div','护盾的抵挡量未核实，仅显示扣盾前来袭。','warn'));
+  else if(valid(data.hp)&&valid(data.net)&&data.net>=data.hp)h.append(el('div','预计伤害达到当前 HP，可能被击倒。','warn'));
+  if(pip && !pip.closed)pip.document.body.replaceChildren(h.cloneNode(true));
+}
+function renderLive(){
+  if(mode!=='live')return;
+  const age=live ? Date.now()/1000-live.time:Infinity;
+  if(!live||age>4||age< -2){display(none(),'等待有效数据','数据缺失或已过期',true);return}
+  const d=live.data;
+  display(d,d.round?'第 '+d.round+' 回合 · 我方 '+d.hp+' HP':'实时 · 伤害估算','实例号不代表站位');
+}
+function demo(){
+  mode='demo';$('sample').hidden=false;
+  const bar=num($('bar').value);
+  display(compute([{id:'A',d:6,n:3},{id:'B',d:$('unknown').checked?null:8,n:1}],bar),'模拟演示 · 非游戏数据','仅演示普通攻击',true);
+}
+function stopWatch(){
+  epoch++;watcher=null;live=null;$('watch').textContent='跟随游戏日志';mode='idle';$('sample').hidden=true;
+  display(none(),'未实时连接','尚无已核实的预览数据',true);
+}
+$('demo').onclick=()=>{
+  if(mode==='demo'){stopWatch();notify('已退出模拟。');return}
+  stopWatch();demo();notify('模拟战斗使用虚构数值。调整护盾或勾选换招，观察来袭伤害和净伤。');
+};
+$('bar').oninput=demo;$('unknown').onchange=demo;
+$('guard').onclick=()=>{$('bar').value=Math.min(99999,(num($('bar').value)??0)+6);demo()};
+$('reset').onclick=()=>{$('bar').value=10;$('unknown').checked=false;demo()};
+$('pip').onclick=async()=>{
+  try{
+    if(pip&&!pip.closed){pip.close();return}
+    if(!window.documentPictureInPicture)throw Error('此浏览器不支持文档画中画，请改用桌面 Chrome 或 Edge。');
+    pip=await window.documentPictureInPicture.requestWindow({width:440,height:260});
+    pip.document.head.append(document.querySelector('style').cloneNode(true));
+    pip.document.body.className='mini';pip.document.body.append($('hud').cloneNode(true));
+    $('pip').textContent='关闭小窗';
+    pip.addEventListener('pagehide',()=>{pip=null;$('pip').textContent='置顶小窗'},{once:true});
+  }catch(e){notify('小窗未开启。'+e.message,true)}
+};
+function fill(id,items,blank){
+  const sel=$(id);sel.replaceChildren();if(blank!==null)sel.add(new Option(blank,''));
+  for(const item of items)sel.add(new Option(item,item));
+}
+function fields(c,boolean=false){
+  const values=new Set();
+  for(const f of frames)for(const [id,val] of f.values){
+    const [cls,k]=id.split('|');
+    if(c===cls&&f.meta.get(cls+'|'+k)!=='Observation'&&(boolean?['true','false'].includes(val):num(val)!=null))values.add(k);
+  }
+  return Array.from(values).sort();
+}
+function refreshFields(){
+  const c=$('enemy').value;
+  fill('damage',fields(c),'选择已核实的伤害');fill('hits',fields(c),'已是总额，不乘段数');fill('active',fields(c,true),'全部实例均有效');fill('known',fields(c,true),'普通伤害均已确定');
+}
+function uncheck(){$('checked').checked=false;$('save').disabled=true}
+function setInput(log,archive=null){
+  frames=log.frames;mapRows=archive;
+  sourceBuild=log.build||null;rejected=log.rejected||0;
+  $('version').textContent=sourceBuild?'本次采样 · AppID '+sourceBuild.app+' · BuildID '+sourceBuild.build+'。版本变化后自动停用绑定。':'未取得 Steam 版本，仅可分析和采样。';
+  if(!archive)probes.clear();
+  $('calibration').hidden=!frames.length;
+  $('targets').hidden=!archive||probes.size===0;
+  fill('probe',Array.from(probes.keys()).sort(),'选择一个战斗类');$('probe').onchange();
+  const labels=frames.map((f,i)=>'快照 '+(i+1)+' · '+f.count+' 个对象');
+  for(const k of ['before','after']){
+    fill(k,labels,null);$(k).disabled=!frames.length;
+  }
+  if(frames.length){$('before').selectedIndex=Math.max(0,frames.length-2);$('after').selectedIndex=frames.length-1}
+  $('query').value='';$('diff').checked=false;$('diff').disabled=!!mapRows;
+  const classes=Array.from(new Set(frames.flatMap(f=>[...f.classes]))).sort();
+  fill('enemy',classes,'选择实例类');fill('player',classes,'暂不读取护盾');fill('shield',[],'未绑定');refreshFields();uncheck();recompare();
+}
+function clearMatch(){
+  match=null;
+  for(const k of ['lost','spent','segments'])$(k).value='';
+  $('matchNote').textContent='';
+}
+$('clearMatch').onclick=()=>{clearMatch();renderTable()};
+for(const k of ['lost','spent','segments'])$(k).oninput=()=>{
+  match=null;$('matchNote').textContent='';renderTable();
+};
+$('match').onclick=()=>{
+  const lost=num($('lost').value),spent=num($('spent').value),n=$('segments').value===''?null:num($('segments').value);
+  if(!valid(lost)||!valid(spent)||lost+spent<1||($('segments').value!==''&&(!n||n>99||(lost+spent)%n!==0))){
+    match=null;renderTable();
+    $('matchNote').textContent='请填写两个非负整数，总和须大于零。仅在确定各段伤害一致且总额能整除时填写段数。';
+    return;
+  }
+  const total=lost+spent;
+  match={total,lost,spent,n,per:n?total/n:null,source:$('before').selectedIndex+1};
+  $('diff').checked=false;$('query').value='';
+  $('matchNote').textContent='快照 '+match.source+' · 实测来袭 '+total+(n?'，每段 '+match.per:'')+'。数值相同只是线索，换一组攻击再验证。';
+  renderTable();
+};
+function recompare(){
+  clearMatch();
+  const a=frames[$('before').selectedIndex],b=frames[$('after').selectedIndex];
+  rows=mapRows||compare(a,b);
+  $('summary').textContent=mapRows?'JMAP · '+rows.length+' 个候选声明，没有运行时数值。':frames.length?
+    '已读入 '+frames.length+' 次完整快照。所选两次中有 '+rows.filter(r=>r.x!==r.y).length+' 项变化。读取错误 '+a.errors+' → '+b.errors+'，因上限跳过 '+a.cut+' → '+b.cut+'。':
+    '尚无完整快照。请在战斗选牌阶段按 Ctrl + F7。';
+  if(rejected)$('summary').textContent+=' 已排除 '+rejected+' 个残缺或冲突的快照。';
+  $('report').disabled=!rows.length&&!frames.length;
+  renderTable();
+}
+function renderTable(){
+  const q=$('query').value.trim().toLowerCase();
+  const filtered=rows.filter(r=>(!match||num(r.x)===match.total||(match.per!==null&&num(r.x)===match.per))&&(!$('diff').checked||r.x!==r.y)&&[r.c,r.k,r.t,r.id].join(' ').toLowerCase().includes(q));
+  const frag=document.createDocumentFragment();
+  for(const r of filtered.slice(0,300)){
+    const tr=el('tr');if(r.x!==r.y)tr.className='changed';
+    for(const t of [r.c+(r.id?' #'+r.id:''),r.k,r.t,r.x,r.y])tr.append(el('td',t));frag.append(tr);
+  }
+  $('rows').replaceChildren(frag);
+  $('tip').textContent='匹配 '+filtered.length+' 行，最多显示前 300 行。'+(mapRows?'报告最多收录排名前 2500 的声明。':'报告包含所有已读快照的候选字段，不受搜索筛选影响。');
+}
+$('before').onchange=$('after').onchange=recompare;$('query').oninput=$('diff').onchange=renderTable;
+for(const k of ['enemy','player','damage','hits','active','known','shield']){
+  $(k).onchange=()=>{
+    uncheck();
+    if(k==='enemy')refreshFields();
+    if(k==='player')fill('shield',fields($('player').value),'未绑定');
+  };
+}
+function makeProfile(){
+  if(!sourceBuild||![sourceBuild.app,sourceBuild.build].every(v=>/^[1-9]\d{0,14}$/.test(v)))throw Error('缺少已识别的 Steam 版本，请使用本版脚本重新采样。');
+  const cfg={app:sourceBuild.app,build:sourceBuild.build};
+  for(const k of ['enemy','damage','hits','active','known','player','shield']){
+    const s=$(k).value;if(!s)continue;
+    if(!(['enemy','player'].includes(k)?nameRE.test(s):pathOK(s)))throw Error('字段名不合规。');
+    cfg[k]=s;
+  }
+  if(!cfg.enemy||!cfg.damage||cfg.damage===cfg.hits||(cfg.active&&cfg.active===cfg.known)||!!cfg.player!==!!cfg.shield)throw Error('需要选择敌方实例类和伤害字段，段数不能与伤害相同，两项布尔字段也须不同。我方实例和护盾需成对选择。');
+  const discovery=Array.from(new Set([cfg.enemy,cfg.player].filter(Boolean)));
+  const listing=discovery.map(c=>'        ["'+c+'"] = {'+[...fields(c),...fields(c,true)].slice(0,80).map(v=>'"'+v+'"').join(', ')+'},');
+  return ['-- FER Intent: locally verified field mapping','return {','    confirmed = true,',
+    '    extraClasses = {'+discovery.map(v=>'"'+v+'"').join(', ')+'},','    extraFields = {',...listing,'    },',...Object.entries(cfg).map(([k,v])=>'    '+k+' = "'+v+'",'),'}',''].join('\n');
+}
+$('checked').onchange=()=>{
+  if(!$('checked').checked){uncheck();return}
+  try{makeProfile();$('save').disabled=false}catch(e){uncheck();notify(e.message,true)}
+};
+function download(name,data){
+  const url=URL.createObjectURL(new Blob([data],{type:'text/plain;charset=utf-8'})),link=el('a');
+  link.download=name;link.href=url;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);
+}
+$('save').onclick=()=>{if($('checked').checked)download('fer_profile.lua',makeProfile())};
+function report(){
+  let s=['FER Intent / 0.2 | 候选数据，未经游戏实测核对',sourceBuild?'AppID '+sourceBuild.app+' / BuildID '+sourceBuild.build:'游戏版本待核对','每次操作与实际伤害、护盾、HP 变化'];
+  if(mapRows){
+    s.push('JMAP | Class / Field / Type');
+    for(const r of mapRows.slice(0,2500))s.push([r.c,r.k,r.t].join('\t'));
+    if(mapRows.length>2500)s.push('已截断，原始候选数 '+mapRows.length);
+  }else{
+    if(match)s.push('实测记录 S'+match.source+'：掉血 '+match.lost+'，消耗护盾 '+match.spent+'，来袭 '+match.total+'，等伤段数 '+(match.n??'未填'));
+    s.push('同一次运行内的匿名对象编号，无站位含义。');
+    frames.forEach((f,i)=>s.push('S'+(i+1)+' objects='+f.count+' errors='+f.errors+' skipped='+f.cut));
+    const names=new Map(), kinds=new Map();
+    for(const f of frames){
+      for(const [k,t] of f.meta)kinds.set(k,t);
+      for(const key of f.values.keys())names.set(key,true);
+    }
+    const used=new Set();
+    s.push('Class #id | Field | Type | '+frames.map((_,i)=>'S'+(i+1)).join(' | '));
+    for(const id of names.keys()){
+      const [c,k,i]=id.split('|');used.add(c+'|'+k);
+      s.push([c+' #'+i,k,kinds.get(c+'|'+k)||'Value',...frames.map(f=>f.values.get(id)??'-')].join(' | '));
+    }
+    for(const [k,t] of kinds)if(!used.has(k))s.push(k+'|'+t);
+  }
+  return s.join('\r\n');
+}
+$('report').onclick=()=>download(mapRows?'FER-classes.txt':'FER-snapshots.txt',report());
+async function decode(file){
+  const bytes=new Uint8Array(await file.arrayBuffer());
+  const encoding=((bytes[0]===255&&bytes[1]===254)||bytes[1]===0)?'utf-16le':bytes[0]===254&&bytes[1]===255?'utf-16be':'utf-8';
+  return new TextDecoder(encoding).decode(bytes);
+}
+function logMessage(log){
+  const notes={UNBOUND:'尚未绑定伤害字段，Ctrl + F7 可记录快照。',OFF:'已关闭游戏内实时采样。',ERROR:'脚本报告错误，请检查 UE4SS 兼容性。',READY:log.boot==='bound'?'绑定已加载，按 Ctrl + F8 切换实时采样。':'只读采样已就绪，Ctrl + F7 记录快照。',L:log.live?'已检测到实时采样。':'当前没有可用的出牌阶段数据。'};
+  const v=log.build?'Build '+log.build.build+' · ':'';
+  return v+(notes[log.state]||(log.frames.length?'已找到快照。':'未找到 FER1 标记，请确认选中本次游戏的 FER-Intent.log。'));
+}
+async function load(file){
+  if(!file)return;
+  stopWatch();const current=epoch;
+  setInput({frames:[]});notify('正在本机分析…');
+  try{
+    const isMap=/\.jmap$/i.test(file.name);
+    if(file.size>(isMap?300:80)*1024*1024)throw Error('文件太大。建议只导入本次的 FER-Intent.log，或仅使用快照。');
+    const text=await decode(file);if(current!==epoch)return;
+    if(isMap){
+      const candidates=inspectMap(JSON.parse(text));setInput({frames:[]},candidates);
+      notify('仅提取候选声明。推荐分享 FER-classes.txt，无需分享整个 .jmap。');
+    }else{
+      const log=readLog(text);setInput(log);
+      notify(logMessage(log)+' 静态文件不会更新小窗。'+(log.frames.length?'可导出 FER-snapshots.txt。':''),!log.state&&!log.frames.length);
+    }
+  }catch(e){if(current===epoch)notify('无法读取文件。'+e.message,true)}
+}
+$('load').onclick=()=>{$('file').value='';$('file').click()};$('file').onchange=()=>load($('file').files[0]);
+async function poll(current){
+  const fh=watcher;if(!fh||current!==epoch)return;
+  try{
+    const file=await fh.getFile();
+    const text=await decode(file.slice(Math.max(0,file.size-131072)));
+    if(current!==epoch)return;
+    const log=readLog(text);live=log.live;
+    notify('正在跟随日志尾部。'+logMessage(log)+' 此模式只更新小窗和伤害栏。');
+    renderLive();
+  }catch(e){
+    if(current!==epoch)return;
+    live=null;renderLive();notify('暂时无法读取游戏日志。请确认游戏与日志路径，或停止跟随后重新选择。',true);
+  }
+  if(current===epoch)setTimeout(()=>poll(current),650);
+}
+$('watch').onclick=async()=>{
+  if(watcher){stopWatch();notify('已停止跟随。');return}
+  if(!window.showOpenFilePicker){notify('跟随日志需要支持本地文件访问的桌面 Chrome 或 Edge。仍可手动导入。',true);return}
+  try{
+    const [h]=await window.showOpenFilePicker({multiple:false,types:[{description:'FER 战斗日志',accept:{'text/plain':['.log','.txt']}}]});
+    stopWatch();setInput({frames:[]});watcher=h;mode='live';$('watch').textContent='停止跟随';await poll(epoch);
+  }catch(e){if(e.name!=='AbortError')notify('没有获得本地日志的读取权限。'+e.message,true)}
+};
+setInterval(()=>{if(mode==='live'&&live&&(Date.now()/1000-live.time>4))renderLive()},750);
+stopWatch();recompare();
+</script>
+</html>

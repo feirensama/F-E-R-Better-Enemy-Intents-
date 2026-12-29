@@ -6,6 +6,20 @@
 
 这个 MOD 的目标是让你在出牌前看清敌人的攻击意图，判断这回合该留牌防守，还是抓住机会进攻。
 
+## 安装与使用
+
+[下载 v0.2.0 安装包](https://github.com/feirensama/F-E-R-Better-Enemy-Intents-/raw/refs/heads/main/dist/FER-Intent-0.2.0.zip) · [完整安装、卸载与排错指南](./docs/guide.zh-CN.md)
+
+已在 Windows Steam 试玩版（AppID `4379410`，BuildID `26911277`）实测。游戏内的文件夹名沿用 `FERIntent`。
+
+1. 退出游戏，确认 [UE4SS 4.0.0](https://github.com/UE4SS-RE/RE-UE4SS/releases/tag/v4.0.0) 已能正常加载。安装包不含加载器。
+2. 把压缩包里的 `Mods\FERIntent` 复制到游戏的 `Record\Binaries\Win64\ue4ss\Mods\` 目录。
+3. 启动游戏，按 **Ctrl + F8** 打开预览，再按一次关闭。选牌时，敌人图标旁显示各自的伤害，我方 HP 上方显示合计和预计掉血。
+
+开场三敌战已验证一种单击和两种多段攻击。首轮预览为 6＋12＋6，实际掉了 24 HP。第二轮击杀一名敌人后，预览从 36 降到 24，实际也掉了 24 HP。
+
+遇到未验证的招式或增减伤效果，相关数值会显示 `?`。非零护盾的抵挡量和净伤尚未实测。其他构建只支持用 **Ctrl + F7** 采集快照。
+
 ## 反馈问题
 
 如果敌人的攻击意图没有显示，或者显示的意图和实际行动不符，欢迎[提交 Issue](https://github.com/feirensama/F-E-R-Better-Enemy-Intents-/issues/new)。请尽量附上以下信息，方便复现问题。

@@ -8,13 +8,13 @@
 
 ## 安装与使用
 
-[下载 v0.2.0 安装包](https://github.com/feirensama/F-E-R-Better-Enemy-Intents-/raw/refs/heads/main/dist/FER-Intent-0.2.0.zip) · [完整安装、卸载与排错指南](./docs/guide.zh-CN.md)
+[下载 v0.2.1 安装包](https://github.com/feirensama/F-E-R-Better-Enemy-Intents-/raw/refs/heads/main/dist/FER-Intent-0.2.1.zip) · [完整安装、卸载与排错指南](./docs/guide.zh-CN.md)
 
 已在 Windows Steam 试玩版（AppID `4379410`，BuildID `26911277`）实测。游戏内的文件夹名沿用 `FERIntent`。
 
 1. 退出游戏，确认 [UE4SS 4.0.0](https://github.com/UE4SS-RE/RE-UE4SS/releases/tag/v4.0.0) 已能正常加载。安装包不含加载器。
 2. 把压缩包里的 `Mods\FERIntent` 复制到游戏的 `Record\Binaries\Win64\ue4ss\Mods\` 目录。
-3. 启动游戏，按 **Ctrl + F8** 打开预览，再按一次关闭。选牌时，敌人图标旁显示各自的伤害，我方 HP 上方显示合计和预计掉血。
+3. 启动游戏后，**预览默认开启**。选牌时，敌人图标旁显示各自的伤害，我方 HP 上方显示合计和预计掉血。按 **Ctrl + F8** 可关闭，再按一次恢复。下次启动游戏会自动开启。
 
 开场三敌战已验证一种单击和两种多段攻击。首轮预览为 6＋12＋6，实际掉了 24 HP。第二轮击杀一名敌人后，预览从 36 降到 24，实际也掉了 24 HP。
 

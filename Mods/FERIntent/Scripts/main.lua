@@ -272,7 +272,7 @@ local function readFrame()
     table.sort(rows)
     return shield,table.concat(rows,",")
 end
-local handle=nil
+local sampler
 local function draw(frame)
     if not hud then return end
     local ok,err=pcall(hud.update,frame,objectId)
@@ -283,9 +283,14 @@ local function draw(frame)
     end
 end
 local readFailed=false
-local function tick()
-    if not handle then return end
+local function tick(run)
+    -- An already queued callback may outlive a stop and a subsequent restart.
+    if sampler~=run then return end
     local ok,shield,rows,f,details=pcall(readFrame)
+    -- Publish the first empty frame to clear stale previews. Do not keep
+    -- appending identical empty frames throughout menus and cutscenes.
+    if run.idle and ok and rows=="-" then return end
+    run.idle=ok and rows=="-"
     local token=newFrame()
     if not ok then
         if not readFailed then print("[FERIntent] Read failed. Previous preview cleared.\n") end
@@ -303,17 +308,28 @@ local function tick()
     if batch then local out=table.concat(batch);batch=nil;writeLog(out) end
     draw(f)
 end
+local function startPreview(automatic)
+    if not bound then emit("UNBOUND");return end
+    if sampler then return end
+    local run={}
+    run.timer=assert(LoopInGameThreadWithDelay(useRecord and 500 or 1250,function()
+        tick(run)
+    end))
+    sampler=run
+    emit("ON",automatic and "auto" or "manual")
+    -- Initial script loading can happen before the game thread is ready.
+    -- A manual toggle is already dispatched to the game thread by bind().
+    if not automatic then tick(run) end
+end
 local function toggle()
-    if handle then
-        CancelDelayedAction(handle)
-        handle=nil
+    if sampler then
+        local run=sampler
+        sampler=nil
+        CancelDelayedAction(run.timer)
         draw(nil)
         emit("OFF")
-    elseif not bound then
-        emit("UNBOUND")
     else
-        handle=LoopInGameThreadWithDelay(useRecord and 500 or 1250,tick)
-        tick()
+        startPreview(false)
     end
 end
 local pending=false
@@ -333,4 +349,8 @@ bind(Key.F7,capture)
 bind(Key.F8,toggle)
 emit("READY",bound and "bound" or "discovery")
 emit("BUILD",current and current.app or "?",current and current.build or "?")
+if bound and not pcall(startPreview,true) then
+    emit("ERROR")
+    print("[FERIntent] Could not start preview. Ctrl+F8 to retry.\n")
+end
 print("[FERIntent] Ctrl+F7 snapshot; Ctrl+F8 toggle bound profile. Output: "..(logPath and "FER-Intent.log" or "UE4SS.log").."\n")

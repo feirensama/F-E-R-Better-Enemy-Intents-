@@ -211,23 +211,53 @@ manager.QueuedCommand.QueuedCommand={cmd};assert(not view());manager.QueuedComma
 manager.CurrentControlState=18;assert(not view());manager.CurrentControlState=1
 game.BattleCharacters[5]=actor(99);assert(not view());game.BattleCharacters[5]=nil
 -- Exercise both the observed build and a changed manifest with the real profile.
-local timer
-function LoopInGameThreadWithDelay(ms,fn) assert(ms==500);timer=fn;return 123 end
-function CancelDelayedAction(h) assert(h==123);timer=nil end
+local timer,lastHUD
+local failStart=false
+function LoopInGameThreadWithDelay(ms,fn)
+    assert(not timer and ms==500)
+    if failStart then error("timer unavailable") end
+    timer=fn;return 123
+end
+function CancelDelayedAction(h) assert(timer and h==123);timer=nil end
 package.loaded.fer_profile=dofile(path.."fer_profile.lua")
-package.loaded.fer_hud={update=function()end}
+package.loaded.fer_hud={update=function(f)lastHUD=f end}
 log={}
 dofile(path.."main.lua")
 assert(log[1]:find("READY|bound",1,true))
-hotkeys[8]()
+assert(log[2]:find("BUILD|4379410|26911277",1,true))
+assert(timer and #log==3 and log[3]:find("ON|auto",1,true) and not lastHUD)
+timer()
+assert(lastHUD.net==12)
 assert(timer and log[#log]:match("L|1|%d+|0|%d+:12:1|END"))
 assert(log[#log-1]:match("D|1|2|32|%d+:32:12|END"))
 setAttack(b,weak,0,{2,1,3})
 timer();assert(log[#log-1]:find(":2+1+3",1,true))
 local old=timer
 manager.CurrentControlState=6;timer();assert(log[#log]:find("|?|-|END",1,true))
-hotkeys[8]();old();assert(not timer and log[#log]:find("OFF"))
+local count=#log
+for i=1,120 do timer() end
+assert(not lastHUD and #log==count)
+manager.CurrentControlState=1;timer();assert(lastHUD.net==18)
+hotkeys[8]();old();assert(not timer and not lastHUD and log[#log]:find("OFF"))
+hotkeys[8]()
+assert(timer and lastHUD.net==18 and log[#log-2]:find("ON|manual",1,true))
+count=#log;old();assert(#log==count,"a cancelled callback emitted another frame")
+hotkeys[8]();assert(not timer and not lastHUD)
+-- An explicit off lasts only until the next load, including an early
+-- keypress before the very first scheduled game-thread tick.
+log={};dofile(path.."main.lua")
+assert(timer and log[3]:find("ON|auto",1,true))
+old=timer;hotkeys[8]();old();assert(not timer and #log==4 and log[4]:find("OFF"))
+hotkeys[8]();assert(timer and lastHUD.net==18)
+hotkeys[8]();assert(not timer and not lastHUD)
+-- Starting the timer can fail on an unsupported loader. Keep F8 usable.
+log={};failStart=true;dofile(path.."main.lua")
+assert(not timer and log[#log]:find("ERROR"))
+failStart=false;hotkeys[8]();assert(timer and lastHUD.net==18)
+hotkeys[8]();assert(not timer)
 FER_TEST.build="1";log={}
 dofile(path.."main.lua")
+assert(not timer and #log==2)
 hotkeys[8]();assert(log[1]:find("READY|discovery",1,true) and not timer)
+io.write("Automatic start, idle suppression, F8 off/on, reload and cancelled callbacks passed.\n")
 io.write("Demo forecast, uneven hits, death, unknown actions, guard, real profile and live frames passed.\n")

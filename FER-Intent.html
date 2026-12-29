@@ -38,9 +38,9 @@ footer{padding:0 6px}a{color:var(--accent)}
 @media(max-width:410px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stats div:nth-child(3){border:0;padding-left:4px}}
 </style>
 <main>
-<header><div><div class="tag">FER INTENT / 0.2</div><h1>来袭伤害观察台</h1></div>
+<header><div><div class="tag">FER INTENT / 0.2.1</div><h1>来袭伤害观察台</h1></div>
 <div class="tools"><button id="demo">看模拟战斗</button><button id="load" class="primary">打开日志或 JMAP</button><input hidden type="file" id="file" accept=".log,.txt,.jmap"></div></header>
-<p id="notice" role="status">在游戏中按 Ctrl + F8 开启预览，点「跟随游戏日志」选择 FER-Intent.log。Ctrl + F7 用于记录对比快照。文件只在本地处理。</p>
+<p id="notice" role="status">适配版本启动游戏后自动开启预览，Ctrl + F8 可随时开关。点「跟随游戏日志」选择 FER-Intent.log。Ctrl + F7 用于记录快照。文件只在本地处理。</p>
 <section>
 <div class="split"><h2>如果现在结束回合</h2><div class="tools"><button id="watch">跟随游戏日志</button><button id="pip">置顶小窗</button></div></div>
 <div id="hud" aria-live="polite"></div>
@@ -83,7 +83,7 @@ footer{padding:0 6px}a{color:var(--accent)}
 </div>
 <p>选择段数时，伤害字段须表示每段伤害。留空表示已是整次行动的总伤害。有效实例为 false 时将忽略该对象，只能用于确实已失效的对象。若伤害已知标志为 false，则该敌人显示问号。若没有护盾值，净伤保持未知。</p>
 <label><input id="checked" type="checkbox"> 已用实际战斗核实字段、实例数、行动时点与护盾规则</label>
-<div class="tools" style="margin-top:12px"><button id="save" disabled>生成 fer_profile.lua</button><small>放入 FERIntent 的 Scripts 文件夹，重启游戏，按 Ctrl + F8 开关实时采样。</small></div>
+<div class="tools" style="margin-top:12px"><button id="save" disabled>生成 fer_profile.lua</button><small>放入 FERIntent 的 Scripts 文件夹。重启后，构建匹配的绑定配置自动采样，Ctrl + F8 可随时开关。</small></div>
 </details>
 <details><summary>如何采样才有用</summary>
 <p>① 找一名即将普攻的敌人。记录当前生命、护盾、敌人图标和状态，按 Ctrl + F7。</p>
@@ -174,7 +174,7 @@ function readLog(text){
         live={time:Number(b),data:compute(rows,num(c))};
         if(info&&info.id===a)addDetail(live.data,info);
       }
-    }else if(['OFF','ERROR','UNBOUND'].includes(cmd)){live=null;state=cmd;if(frame){rejected++;frame=null}}
+    }else if(['ON','OFF','ERROR','UNBOUND'].includes(cmd)){live=null;state=cmd;if(frame){rejected++;frame=null}}
   }
   return {frames,live,state,boot,build,rejected:rejected+(frame?1:0)};
 }
@@ -438,7 +438,7 @@ function download(name,data){
 }
 $('save').onclick=()=>{if($('checked').checked)download('fer_profile.lua',makeProfile())};
 function report(){
-  let s=['FER Intent / 0.2 | 候选数据，未经游戏实测核对',sourceBuild?'AppID '+sourceBuild.app+' / BuildID '+sourceBuild.build:'游戏版本待核对','每次操作与实际伤害、护盾、HP 变化'];
+  let s=['FER Intent / 0.2.1 | 候选数据，未经游戏实测核对',sourceBuild?'AppID '+sourceBuild.app+' / BuildID '+sourceBuild.build:'游戏版本待核对','每次操作与实际伤害、护盾、HP 变化'];
   if(mapRows){
     s.push('JMAP | Class / Field / Type');
     for(const r of mapRows.slice(0,2500))s.push([r.c,r.k,r.t].join('\t'));
@@ -469,7 +469,7 @@ async function decode(file){
   return new TextDecoder(encoding).decode(bytes);
 }
 function logMessage(log){
-  const notes={UNBOUND:'尚未绑定伤害字段，Ctrl + F7 可记录快照。',OFF:'已关闭游戏内实时采样。',ERROR:'脚本报告错误，请检查 UE4SS 兼容性。',READY:log.boot==='bound'?'绑定已加载，按 Ctrl + F8 切换实时采样。':'只读采样已就绪，Ctrl + F7 记录快照。',L:log.live?'已检测到实时采样。':'当前没有可用的出牌阶段数据。'};
+  const notes={UNBOUND:'尚未绑定伤害字段，Ctrl + F7 可记录快照。',ON:'预览已开启，等待选牌。',OFF:'预览已关闭，按 Ctrl + F8 可恢复。',ERROR:'脚本报告错误，请检查 UE4SS 兼容性。',READY:log.boot==='bound'?'绑定已加载，Ctrl + F8 可开关实时采样。':'只读采样已就绪，Ctrl + F7 记录快照。',L:log.live?'已检测到实时采样。':'当前没有可用的出牌阶段数据。'};
   const v=log.build?'Build '+log.build.build+' · ':'';
   return v+(notes[log.state]||(log.frames.length?'已找到快照。':'未找到 FER1 标记，请确认选中本次游戏的 FER-Intent.log。'));
 }

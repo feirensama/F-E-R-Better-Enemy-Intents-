@@ -60,6 +60,13 @@ async function test(){
   assert.equal(w.readLog(hist).live.data.net,10);
   assert.equal(w.readLog(hist.split('|END')[0]).live,null);
   assert.equal(w.readLog(hist+'[FER1] OFF').live,null);
+  for(const mode of ['auto','manual']){
+    const on='[FER1] ON|'+mode+'\n';
+    assert.equal(w.readLog(hist+on).live,null);
+    assert.match(w.logMessage(w.readLog(on)),/已开启/);
+    assert.equal(w.readLog(on+hist).live.data.net,10);
+    assert.equal(w.readLog(on+hist+'[FER1] OFF\n').live,null);
+  }
   assert.equal(w.readLog(hist+'[FER1] READY|bound').live,null);
   assert.equal(w.readLog(hist.replace('2:8:1','2:?:?')).live.data.net,null);
   assert.equal(w.readLog(hist.replace('2:8:1','1:8:1')).live.data.net,null);

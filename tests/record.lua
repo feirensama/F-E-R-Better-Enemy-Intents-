@@ -159,6 +159,40 @@ world.RecBattleEnemyBase={b,pooled,c,a,a}
 local f=view()
 assert(f.total==24 and f.shield==0 and f.blocked==0 and f.net==24)
 assert(#f.rows==3 and f.rows[2].id==8 and table.concat(f.rows[2].parts,"+")== "2+1+3")
+-- In field encounters the player's Master occupies a roster slot, unlike
+-- the opening fight. Only the exact friendly reference can be excluded.
+local master=actor(20)
+game.Master=master
+game.EnemyMaster=b
+game.BattleCharacters={master,a,player,b,c}
+assert(view().total==24 and #view().rows==3)
+local observation=read()[1]
+assert(observation["Turn.MasterInRoster"] and observation["Turn.RosterComplete"])
+game.BattleCharacters[1]=actor(21)
+assert(not view() and not read()[1]["Turn.RosterComplete"])
+game.BattleCharacters[1]=master
+master.invalid=true;assert(not view());master.invalid=nil
+game.Master=b;game.BattleCharacters={player,a,b,c}
+assert(not view(),"a conflicting master reference must not hide an enemy")
+game.Master=nil;game.EnemyMaster=nil
+-- The same guard pool is consumed once, even for unequal multi-hit attacks.
+local guard,barrier=5,0
+function player.AttributeComponent:GetAttrBlock()return guard end
+function player.AttributeComponent:GetAttrBarrier()return barrier end
+f=view()
+assert(f.total==24 and f.shield==5 and f.blocked==5 and f.net==19)
+for _,n in ipairs({21,24,37}) do
+    guard=n;f=view()
+    assert(f.shield==n and f.blocked==math.min(24,n) and f.net==math.max(0,24-n))
+end
+for _,n in ipairs({-1,0.5,10000000,"5",false}) do
+    guard=n;f=view()
+    assert(f.total==24 and not f.shield and not f.net and not f.blocked)
+end
+guard=nil;assert(not view().shield)
+guard=5;barrier=2;assert(not view().shield and not view().net)
+barrier=nil;assert(not view().shield)
+player.AttributeComponent=health(80)
 manager.CurrentControlState=2
 setAttack(b,heavy,0,{3,3,6})
 setAttack(c,heavy,0,{3,3,6})
@@ -202,7 +236,37 @@ function player.AttributeComponent:GetAttrBarrier() return 3 end
 assert(view().total==12 and not view().net and not view().shield)
 player.AttributeComponent=health(32)
 function player.AttributeComponent:GetAttrBlock() return 6 end
-assert(view().total==12 and not view().net)
+assert(view().total==12 and view().shield==6 and view().blocked==6 and view().net==6)
+-- A player passive or an unfamiliar command can conceal incoming damage
+-- without concealing the actual shield. This also exercises the field roster.
+game.Master=master;game.BattleCharacters={master,player,a,b,c}
+player.AttributeComponent=stats(92,5)
+f=view()
+assert(f.shield==5 and not f.total and not f.net and not f.blocked and not f.rows[1].d)
+-- Same-turn guard change with a debuff and an AddCommand effect: the
+-- numeric argument is not an attack. Keep the shield, but never show 0 HP loss.
+setAttack(a,"Unverified",0,{1})
+local special=a.BattleCommandPool.Hand[1].DataSet.BattleCommandEffectRows[1]
+special.EffectType=16
+special.EffectArgs={"unrelated","1","a","b","c","d"}
+local function fieldView(n)
+    player.AttributeComponent=stats(77,n)
+    function player.AttributeComponent:GetPassiveTypeNum() return 1 end
+    local result=view()
+    assert(result.hp==77 and result.shield==n and #result.rows==1)
+    assert(not result.rows[1].d and not result.net and not result.blocked and not result.total)
+end
+manager.CurrentControlState=1;fieldView(0)
+manager.CurrentControlState=2;fieldView(16);fieldView(26)
+manager.CurrentControlState=10;assert(not view())
+manager.CurrentControlState=2
+player.AttributeComponent=health(92)
+function player.AttributeComponent:GetAttrBlock() return 21 end
+setAttack(a,"Unverified",1,{13})
+f=view()
+assert(f.shield==21 and not f.net and not f.total and not f.blocked)
+setAttack(a,single,1,{12})
+game.Master=nil;game.BattleCharacters={player,a,b,c}
 player.AttributeComponent=health(32)
 manager.CurrentBattleStage=9;assert(not view());manager.CurrentBattleStage=6
 manager.RoundInfo.IsPlayerTurn=false;assert(not view());manager.RoundInfo.IsPlayerTurn=true
@@ -230,6 +294,16 @@ timer()
 assert(lastHUD.net==12)
 assert(timer and log[#log]:match("L|1|%d+|0|%d+:12:1|END"))
 assert(log[#log-1]:match("D|1|2|32|%d+:32:12|END"))
+game.Master=master;game.BattleCharacters={master,player,a,b,c}
+decorate(master,"MockMaster")
+function player.AttributeComponent:GetAttrBlock() return 5 end
+timer()
+assert(lastHUD.shield==5 and lastHUD.net==7 and log[#log]:match("|5|%d+:12:1|END"))
+player.AttributeComponent=stats(32,5)
+timer()
+assert(lastHUD.shield==5 and not lastHUD.net and log[#log]:match("|5|%d+:%?:%?|END"))
+game.Master=nil;game.BattleCharacters={player,a,b,c}
+player.AttributeComponent=health(32)
 setAttack(b,weak,0,{2,1,3})
 timer();assert(log[#log-1]:find(":2+1+3",1,true))
 local old=timer
@@ -260,4 +334,5 @@ dofile(path.."main.lua")
 assert(not timer and #log==2)
 hotkeys[8]();assert(log[1]:find("READY|discovery",1,true) and not timer)
 io.write("Automatic start, idle suppression, F8 off/on, reload and cancelled callbacks passed.\n")
+io.write("Friendly Master, mixed rosters, guard absorption and unknown effects passed.\n")
 io.write("Demo forecast, uneven hits, death, unknown actions, guard, real profile and live frames passed.\n")

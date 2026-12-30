@@ -81,7 +81,9 @@ local function make(scene,panel,key,enemy,value)
         slot:SetAnchors({Minimum={X=a.Anchors.Minimum.X,Y=a.Anchors.Minimum.Y},
             Maximum={X=a.Anchors.Maximum.X,Y=a.Anchors.Maximum.Y}})
         slot:SetAutoSize(true)
-        slot:SetPosition({X=a.Offsets.Left,Y=a.Offsets.Top-168})
+        -- The native guard and status icons extend above the HP panel.
+        -- Keep the summary above both, in the panel's own canvas units.
+        slot:SetPosition({X=a.Offsets.Left,Y=a.Offsets.Top-372})
         slot:SetZOrder(scene.Slot.ZOrder+1)
     end
     box:SetVisibility(3) -- HitTestInvisible, children included.

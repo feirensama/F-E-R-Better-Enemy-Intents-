@@ -78,6 +78,13 @@ async function test(){
   const observed=w.readLog(detail+tick).live.data;
   assert.equal(observed.round,3);assert.equal(observed.hp,32);assert.equal(observed.net,18);
   assert.equal(observed.rows[0].hp,28);assert.equal(observed.rows[0].parts.join('+'),'2+1+3');
+  for(const [shield,absorbed,net] of [[5,5,13],[18,18,0],[21,18,0]]){
+    const frame=w.readLog(detail+tick.replace('|0|3:', '|'+shield+'|3:')).live.data;
+    assert.deepEqual([frame.shield,frame.blocked,frame.net],[shield,absorbed,net]);
+  }
+  const partial=w.readLog(detail.replace('5:94:12','5:94:?')+
+    tick.replace('|0|3:', '|5|3:').replace('5:12:1','5:?:?')).live.data;
+  assert.deepEqual([partial.shield,partial.total,partial.blocked,partial.net],[5,null,null,null]);
   for(const bad of [detail.replace('D|5','D|6'),detail.replace('1+3','1+7'),detail.replace('5:94','4:94'),
     detail.replace('3:28','3:bad'),detail.replace('2+1','2+x'),detail+'[FER1] OFF\n']){
     assert.equal(w.readLog(bad+tick).live.data.rows[0].parts,undefined)

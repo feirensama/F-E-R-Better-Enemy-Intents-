@@ -38,7 +38,7 @@ footer{padding:0 6px}a{color:var(--accent)}
 @media(max-width:410px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stats div:nth-child(3){border:0;padding-left:4px}}
 </style>
 <main>
-<header><div><div class="tag">FER INTENT / 0.2.1</div><h1>来袭伤害观察台</h1></div>
+<header><div><div class="tag">FER INTENT / 0.2.2</div><h1>来袭伤害观察台</h1></div>
 <div class="tools"><button id="demo">看模拟战斗</button><button id="load" class="primary">打开日志或 JMAP</button><input hidden type="file" id="file" accept=".log,.txt,.jmap"></div></header>
 <p id="notice" role="status">适配版本启动游戏后自动开启预览，Ctrl + F8 可随时开关。点「跟随游戏日志」选择 FER-Intent.log。Ctrl + F7 用于记录快照。文件只在本地处理。</p>
 <section>
@@ -438,7 +438,7 @@ function download(name,data){
 }
 $('save').onclick=()=>{if($('checked').checked)download('fer_profile.lua',makeProfile())};
 function report(){
-  let s=['FER Intent / 0.2.1 | 候选数据，未经游戏实测核对',sourceBuild?'AppID '+sourceBuild.app+' / BuildID '+sourceBuild.build:'游戏版本待核对','每次操作与实际伤害、护盾、HP 变化'];
+  let s=['FER Intent / 0.2.2 | 候选数据，未经游戏实测核对',sourceBuild?'AppID '+sourceBuild.app+' / BuildID '+sourceBuild.build:'游戏版本待核对','每次操作与实际伤害、护盾、HP 变化'];
   if(mapRows){
     s.push('JMAP | Class / Field / Type');
     for(const r of mapRows.slice(0,2500))s.push([r.c,r.k,r.t].join('\t'));

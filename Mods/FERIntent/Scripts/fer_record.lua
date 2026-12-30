@@ -123,6 +123,10 @@ function M.sample(id)
     local sample={state=state,manager=manager,player=servant,enemies={},rosterComplete=true}
     if state.Stage~=6 or state.PlayerTurn~=true then return sample end
     sample.playerStats=attributes(servant,true)
+    -- Field encounters also list the player's Master. EnemyMaster is a
+    -- different property, typed as RecBattleEnemyBase, and must still count.
+    local master=battle.Master
+    if not valid(master) then master=nil end
     local roster,hasPlayer={},false
     local count=array(battle.BattleCharacters,64)
     if not count then sample.rosterComplete=false; return sample end
@@ -130,11 +134,13 @@ function M.sample(id)
         local actor=battle.BattleCharacters[i]
         if not valid(actor) then sample.rosterComplete=false
         elseif actor==servant then hasPlayer=true
+        elseif actor==master then state.MasterInRoster=true
         else roster[id(actor)]=true end
     end
     local seen={}
     for _,actor in ipairs(FindAllOf("RecBattleEnemyBase") or {}) do
         if valid(actor) then
+            if actor==master then sample.rosterComplete=false end
             local n=id(actor)
             if roster[n] and not seen[n] then
                 seen[n]=true
@@ -190,9 +196,9 @@ function M.project(sample)
         or not amount(t.Round) or t.Round<1 or not p or not live(p) then return end
     local safe=p.DebuffTypes==0 and (p.BuffTypes==0 or (p.BuffTypes==1 and p.OnlyDoubleExecute==true))
     local f={hp=p.HP,maxHP=p.MaxHP,round=t.Round,rows={}}
-    -- Non-zero Block and Barrier are distinct in this build. Do not infer
-    -- absorption or add them together without a matching shield sample.
-    if p.Block==0 and p.Barrier==0 then f.shield=0 end
+    -- Block matched the servant's guard counter, including nonzero values.
+    -- Barrier is a separate, unverified effect. Never add the two together.
+    if p.Barrier==0 and amount(p.Block) then f.shield=math.floor(p.Block) end
     local sum,complete,used=0,true,{}
     for _,enemy in ipairs(sample.enemies) do
         local a=enemy.stats
@@ -222,6 +228,7 @@ function M.capture(id,visit)
     if not sample then return reason end
     local head={}
     collect(head,"Turn.",sample.state)
+    head["Turn.RosterComplete"]=sample.rosterComplete
     visit(sample.manager,head)
     if sample.playerStats then
         local data={}

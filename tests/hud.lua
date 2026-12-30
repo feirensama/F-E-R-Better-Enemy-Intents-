@@ -84,17 +84,31 @@ assert(#objects==4 and #pane.children==1 and #players[2].Slot.Parent.children==0
 assert(caption(a.NameHPPlate)=="6" and caption(b.NameHPPlate)=="12")
 assert(caption(pane):find("HP -18",1,true))
 assert(pane.children[1].Slot.a.Minimum.Y==1 and pane.children[1].Slot.z==8)
+local pos=pane.children[1].Slot.position
+assert(pos.X==90 and pos.Y==-872)
+for _,height in ipairs({720,1080,1440,2160}) do
+    local scale=height/2160
+    local bottom=(pos.Y+64)*scale
+    local guardTop=(p.Slot.LayoutData.Offsets.Top-270)*scale
+    assert(bottom<guardTop,"summary intersects native guard")
+end
 for i=1,100 do update() end
 assert(#objects==4)
+row.shield=5;row.blocked=5;row.net=13
+update()
+assert(caption(pane)=="来袭 18    护盾 5    抵挡 5    HP -13")
+row.shield=21;row.blocked=18;row.net=0
+update()
+assert(caption(pane)=="来袭 18    护盾 21    抵挡 18    HP 0" and #objects==4)
 table.insert(a.NameHPPlate.children,1,widget("Other"))
 row.rows[2].d=3;row.rows[1].d=nil;row.total=nil;row.blocked=nil;row.net=nil
 update()
 assert(caption(a.NameHPPlate)=="3" and caption(b.NameHPPlate)=="?" and #objects==4)
-assert(caption(pane):find("HP ?",1,true))
+assert(caption(pane)=="来袭 ?    护盾 21    抵挡 ?    HP ?")
 players[2].Visibility=3;enemies[3].Visibility=3;update()
 assert(#pane.children==0 and #b.NameHPPlate.children==0)
 players[2].Visibility=1;enemies[3].Visibility=1
-row.rows={{id=15,d=12}};row.total=12;row.blocked=0;row.net=12
+row.rows={{id=15,d=12}};row.total=12;row.shield=0;row.blocked=0;row.net=12
 update();assert(#a.NameHPPlate.children==2 and a.NameHPPlate.children[2]==unrelated)
 assert(caption(b.NameHPPlate)=="12" and caption(pane):find("HP -12",1,true))
 local fresh=scene(15);enemies={fresh}
